@@ -110,10 +110,11 @@ define('EMULADOR_ORIGEN', EMULADOR_LOCAL ? '' : EMULADOR_CDN);
  * La pagina diagnostico.php compara ambos y avisa si no cuadran.
  *
  * Las partidas de PlayStation tambien son mayores que las de un
- * cartucho, de ahi que el limite de save suba a 32 MB.
+ * cartucho, de ahi que el limite de save suba a 64 MB
+ * (el estado de PSP pesa 40 MB: es su memoria RAM completa).
  */
 define('MAX_BYTES_ROM',   1024 * 1024 * 1024);  // 1 GB
-define('MAX_BYTES_SAVE',    32 * 1024 * 1024);  //  32 MB
+define('MAX_BYTES_SAVE',    64 * 1024 * 1024);  //  64 MB
 /* Las firmwares de sistema son pequenas: la de PlayStation ronda los
    512 KB y la de Neo Geo unos pocos MB dentro de un zip. */
 define('MAX_BYTES_BIOS',    16 * 1024 * 1024);  //  16 MB

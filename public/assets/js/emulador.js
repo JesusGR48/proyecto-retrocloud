@@ -48,6 +48,8 @@ const {
   consola       = 'la consola',
   romBytes      = 0,
   romPeso       = '',
+  // Nucleos con hilos (PSP). Vease jugar.php.
+  necesitaHilos = false,
 } = config;
 
 /* ---------------------------------------------------------------------
@@ -81,6 +83,27 @@ const dom = {
    ===================================================================== */
 
 function arrancarEmulador() {
+  /*
+   * El nucleo de PSP necesita hilos, y estos solo existen si el
+   * navegador aislo la pagina (cabeceras COOP/COEP de jugar.php). Fuera
+   * de HTTPS o localhost el aislamiento se niega siempre, asi que se
+   * explica aqui en vez de dejar el error generico de EmulatorJS.
+   */
+  if (necesitaHilos) {
+    if (!window.crossOriginIsolated) {
+      mostrarFalloCarga(
+        `${consola} no puede arrancar en esta conexion.`,
+        window.isSecureContext
+          ? 'El navegador no activo el modo aislado que necesita este nucleo. '
+            + 'Prueba con una version reciente de Chrome, Edge o Firefox.'
+          : 'Este nucleo solo funciona por HTTPS o desde http://localhost. '
+            + 'Con la direccion IP de la red local el navegador lo bloquea.'
+      );
+      return;
+    }
+    window.EJS_threads = true;
+  }
+
   // EmulatorJS se configura mediante variables globales que lee su
   // cargador al inicializarse. No es la API mas elegante, pero es la
   // que expone la libreria.
@@ -108,7 +131,10 @@ function arrancarEmulador() {
    * cargan al instante, y los pesados se descargan cada vez pero no
    * duplican memoria.
    */
-  window.EJS_cacheLimit = 32 * 1024 * 1024;
+  //
+  // OJO con la mayuscula: el cargador lee EJS_CacheLimit. Escrito como
+  // EJS_cacheLimit se ignora en silencio y queda el tope de 1 GB.
+  window.EJS_CacheLimit = 32 * 1024 * 1024;
 
   /*
    * Firmware de sistema.

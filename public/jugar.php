@@ -66,6 +66,29 @@ if ($juego === null || ((int) $juego['publicado'] !== 1 && !Auth::esAdmin())) {
     exit;
 }
 
+/*
+ * Aislamiento de origen, solo para los nucleos que usan hilos.
+ *
+ * PPSSPP (PSP) solo existe compilado con hilos, y los hilos de
+ * WebAssembly comparten memoria mediante SharedArrayBuffer. El navegador
+ * no expone ese objeto a cualquier pagina: exige que el documento se
+ * aisle de otros origenes con estas dos cabeceras. Sin ellas,
+ * EmulatorJS se detiene con "Error para el propietario del sitio".
+ *
+ * Se envian unicamente desde aqui. Si ademas las pusiera Apache
+ * llegarian duplicadas ("require-corp, require-corp"), valor que el
+ * navegador no reconoce y que anula el aislamiento.
+ */
+$necesitaHilos = in_array(
+    strtolower((string) $juego['core_emulador']),
+    ['psp', 'ppsspp'],
+    true
+);
+if ($necesitaHilos) {
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Embedder-Policy: require-corp');
+}
+
 /* Ranura que se pidio continuar (desde el perfil). */
 $slotInicial = isset($_GET['slot']) && $_GET['slot'] !== ''
     ? max(0, min(4, (int) $_GET['slot']))
@@ -81,6 +104,22 @@ $slotInicial = isset($_GET['slot']) && $_GET['slot'] !== ''
  */
 $usaLocal  = EMULADOR_LOCAL;
 $rutaDatos = EMULADOR_RUTA_DATOS;
+
+/*
+ * PSP usa la rama "nightly" de EmulatorJS; el resto sigue en "stable".
+ *
+ * El nucleo PPSSPP de la version estable (junio de 2025) pide un
+ * contexto OpenGL de escritorio. El navegador solo ofrece OpenGL ES, asi
+ * que RetroArch lo rechaza y el nucleo cae a dibujar por software: toda
+ * la imagen la calcula el procesador y Burnout Legends iba a unos 18 FPS.
+ * El proyecto lo corrigio en mayo de 2026 ("Enable hardware gpu") y con
+ * esa version el mismo juego corre a 60 FPS.
+ *
+ * Cuando la correccion llegue a la version estable, este bloque sobra.
+ */
+if ($necesitaHilos && !$usaLocal) {
+    $rutaDatos = EMULADOR_CDN . '/nightly/data/';
+}
 
 /*
  * URL de la ROM: lleva un nombre de archivo "decorativo" antes de la
@@ -196,6 +235,7 @@ $urlBios = $tieneBios
     : null;
 
 $configJuego = [
+    'necesitaHilos' => $necesitaHilos,
     'juegoId'      => (int) $juego['id'],
     'titulo'       => (string) $juego['titulo'],
     'core'         => (string) $juego['core_emulador'],
