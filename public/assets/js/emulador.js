@@ -218,6 +218,7 @@ function arrancarEmulador() {
 
   /* El cargador llama a EJS_ready cuando el nucleo ya esta en memoria. */
   window.EJS_ready = () => {
+    if (necesitaHilos) limitarHilosPsp();
     estado.listo = true;
     ocultarCargando();
     detectarMandos();
@@ -284,6 +285,41 @@ function arrancarEmulador() {
     pct = Math.min(92, pct + (92 - pct) * 0.08 + 0.4);
     if (dom.progreso) dom.progreso.style.width = `${pct}%`;
   }, 220);
+}
+
+/*
+ * Evita que PPSSPP congele la pagina por quedarse sin hilos.
+ *
+ * El nucleo reserva 32 hilos y usa 28 nada mas arrancar. Cada vez que el
+ * juego abre un video, el decodificador pide UN HILO POR NUCLEO DEL
+ * PROCESADOR: en un equipo de 16 son 44, y no caben. Crear los que
+ * faltan exige que la pagina quede libre un instante, pero la pagina
+ * esta bloqueada esperando a que se creen. Se esperan mutuamente para
+ * siempre; en Burnout Legends pasaba al pulsar Start.
+ *
+ * El numero de nucleos y el tamano de la reserva estan escritos en el
+ * JavaScript del nucleo, y EmulatorJS lo entrega como texto antes de
+ * ejecutarlo. Se ajustan ahi: 4 nucleos como maximo y 48 hilos de
+ * reserva. Los hilos cargan ese mismo archivo, asi que tambien lo ven.
+ */
+function limitarHilosPsp() {
+  const e = emulador();
+  if (typeof e?.initGameCore !== 'function') return;
+
+  const original = e.initGameCore;
+  e.initGameCore = function (js, ...resto) {
+    const texto = typeof js === 'string' ? js : new TextDecoder().decode(js);
+    const ajustado = texto
+      .replace('=>navigator["hardwareConcurrency"]',
+               '=>Math.min(4,navigator["hardwareConcurrency"]||4)')
+      .replace('pthreadPoolSize=32', 'pthreadPoolSize=48');
+
+    // Si una version nueva cambia ese codigo, se deja intacto y se avisa.
+    if (!ajustado.includes('Math.min(4,navigator') || !ajustado.includes('pthreadPoolSize=48')) {
+      console.warn('[RetroCloud] El nucleo de PSP cambio: revisar limitarHilosPsp().');
+    }
+    return original.call(this, ajustado, ...resto);
+  };
 }
 
 function ocultarCargando() {
